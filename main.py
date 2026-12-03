@@ -1,53 +1,85 @@
 #!/usr/bin/env python3
-"""One Pound, One Perfect Banana Cake.
+"""Banana cake v2 — saves the finished one-pound recipe to a file.
 
-Writes the entry recipe to /output/entry.txt (MAKEFUN_OUTPUT_DIR when set).
+The recipe is held as six labelled chunks in a dict, keyed by where
+each chunk belongs in the final line. The chunks are written out of
+order below on purpose: the renderer sorts them by key, so the order
+in the source does not decide the order on the page.
 
-The recipe, and why it is built this way against the judge's brief:
-- one pound (454g) each of flour, butter, sugar, eggs and very ripe
-  bananas, every amount repeated in grams;
-- mixing and baking steps with times and temperatures a beginner can
-  follow, two variation ideas, and three fail-proof tips for a moist
-  crumb, an even rise and a banana flavour that comes through.
+The program joins the chunks into one line, checks the result against
+the competition limits (at most 1000 characters, all five 454g
+quantities present, not empty), and writes it as entry.txt into the
+folder named by MAKEFUN_OUTPUT_DIR, or /output when that is unset.
+It prints nothing.
 """
 
 import os
 
-SECTIONS = [
-    "Classic Banana Cake -- 1 lb (454g) self-raising flour, 1 lb (454g) "
-    "butter, 1 lb (454g) caster sugar, 1 lb (454g) eggs (about 8), 1 lb "
-    "(454g) very ripe bananas (about 4), 2 tsp baking powder, 1 tsp "
-    "vanilla, pinch of salt.",
-    "Cream butter and sugar 4 min until pale and fluffy. Beat in eggs one "
-    "at a time, then vanilla. Mash the bananas and fold in. Fold in flour "
-    "and baking powder until just combined.",
-    "Pour into a lined 23cm tin. Bake at 180C (160C fan) for 55-60 min "
-    "until a skewer comes out clean. Cool 10 min in the tin, then on a rack.",
-    "Variations: swap 100g flour for cocoa for a chocolate version; add "
-    "100g chopped walnuts.",
-    "Tips: use black-spotted bananas for the strongest flavour; never "
-    "overmix, or the crumb turns tough; don't open the oven door before "
-    "45 min, or it sinks.",
-]
+OUT_ENV = "MAKEFUN_OUTPUT_DIR"
+FALLBACK_DIR = "/output"
+OUT_NAME = "entry.txt"
+LIMIT = 1000
+GRAM = "454g"
+
+CHUNKS = {
+    3: (
+        "Bake 55-60 min until deep gold and a skewer comes out "
+        "clean; cool 10 min in the tin, then on a rack."
+    ),
+    0: (
+        "Classic Banana Cake \u2014 1 lb (454g) self-raising "
+        "flour, 1 lb (454g) butter, 1 lb (454g) caster sugar, 1 lb "
+        "(454g) eggs (about 8), 1 lb (454g) very ripe black-spotted "
+        "bananas (about 4), 2 tsp baking powder, 1 tsp vanilla, "
+        "pinch of salt."
+    ),
+    5: (
+        "Tips: black-spotted bananas give the strongest flavour; "
+        "never overmix or the crumb turns tough; don't open the oven "
+        "before 45 min or it sinks."
+    ),
+    1: "Heat the oven to 180C (160C fan) and line a 23cm tin.",
+    4: (
+        "Variations: swap 100g flour for cocoa plus a pinch of "
+        "cinnamon for a chocolate version; spread with cream-cheese "
+        "frosting."
+    ),
+    2: (
+        "1 Cream butter and sugar for 4 min until pale and fluffy. "
+        "2 Beat in the eggs one at a time, then the vanilla. "
+        "3 Mash the bananas until almost smooth and fold in. "
+        "4 Fold in the flour and baking powder until just combined "
+        "\u2014 a few streaks are fine."
+    ),
+}
 
 
-def build_recipe():
-    return "\n".join(SECTIONS)
+def render_recipe():
+    ordered = [CHUNKS[key] for key in sorted(CHUNKS)]
+    return " ".join(ordered)
 
 
-def validate(recipe):
-    assert recipe.strip() and 1 <= len(recipe) <= 1000
-    for amount in ("454g",):
-        assert recipe.count(amount) == 5, "each of the five 1 lb ingredients must repeat its grams"
+def validate_recipe(recipe):
+    if not recipe.strip():
+        raise ValueError("empty recipe")
+    if len(recipe) > LIMIT:
+        raise ValueError("recipe is over 1000 characters")
+    if recipe.count(GRAM) != 5:
+        raise ValueError("not all five 454g amounts are present")
+
+
+def save_recipe(recipe):
+    folder = os.environ.get(OUT_ENV) or FALLBACK_DIR
+    os.makedirs(folder, exist_ok=True)
+    path = os.path.join(folder, OUT_NAME)
+    with open(path, "w", encoding="utf-8") as handle:
+        handle.write(recipe + "\n")
 
 
 def main():
-    recipe = build_recipe()
-    validate(recipe)
-    out_dir = os.environ.get("MAKEFUN_OUTPUT_DIR", "/output")
-    os.makedirs(out_dir, exist_ok=True)
-    with open(os.path.join(out_dir, "entry.txt"), "w", encoding="utf-8") as f:
-        f.write(recipe)
+    recipe = render_recipe()
+    validate_recipe(recipe)
+    save_recipe(recipe)
 
 
 if __name__ == "__main__":
